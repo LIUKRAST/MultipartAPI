@@ -3,6 +3,9 @@ package net.liukrast.multipart.block;
 import net.liukrast.multipart.MultipartAPI;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -12,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -152,8 +156,7 @@ public interface IMultipartBlock {
         boolean bl = true;
         for (BlockPos temp : getPositions()) {
             var pos1 = getRelative(origin, temp, direction);
-            var state1 = level.getBlockState(pos1);
-            if (state1.canBeReplaced()) continue;
+            if (!level.isOutsideBuildHeight(pos1) && level.getBlockState(pos1).canBeReplaced()) continue;
             if (level.isClientSide()) MultipartAPI.notify(pos1);
             bl = false;
         }
@@ -172,8 +175,12 @@ public interface IMultipartBlock {
         var origin = getOrigin(pos, statePos, direction);
         for (BlockPos temp : getPositions()) {
             var pos1 = getRelative(origin, temp, direction);
-            if (!level.getBlockState(pos1).is(state.getBlock())) continue;
-            level.destroyBlock(pos1, false);
+            var state1 = level.getBlockState(pos1);
+            if (!state1.is(state.getBlock())) continue;
+            level.setBlock(pos1, level.getFluidState(pos1).createLegacyBlock(), Block.UPDATE_ALL);
+            if (!(level instanceof ServerLevel serverLevel)) continue;
+            serverLevel.gameEvent(GameEvent.BLOCK_DESTROY, pos1, GameEvent.Context.of(state1));
+            serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state1), pos1.getX() + 0.5, pos1.getY() + 0.5, pos1.getZ() + 0.5, 32, 0.25, 0.25, 0.25, 0);
         }
     }
 
