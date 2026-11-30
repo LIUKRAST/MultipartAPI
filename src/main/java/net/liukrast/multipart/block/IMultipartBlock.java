@@ -185,24 +185,56 @@ public interface IMultipartBlock {
         return getPositions().size();
     }
 
+    /**
+     * Adds the controller mode. Used for blocks that need an Optional lazy blockentity and want to have a single true/false rule for the controller only
+     * @return whether the controller mode is enabled or not
+     * */
     default boolean hasControllerState() {
         return false;
     }
 
+    /**
+     * Returns the effective part index for the given block state.
+     * If controller mode is enabled and the part value equals {@link #size()},
+     * it resolves back to index {@code 0} (the controller part).
+     *
+     * @param state the block state.
+     * @return the normalized part index.
+     */
     default int getPartIndex(BlockState state) {
         int part = state.getValue(getPartsProperty());
         return (hasControllerState() && part == size()) ? 0 : part;
     }
 
+    /**
+     * Checks whether the given block state represents the controller part of the multipart structure.
+     *
+     * @param state the block state to check.
+     * @return {@code true} if the state is the controller part, {@code false} otherwise.
+     */
     default boolean isController(BlockState state) {
         int part = state.getValue(getPartsProperty());
         return part == 0 || (hasControllerState() && part == size());
     }
 
+    /**
+     * Checks whether the controller part is currently in its active state.
+     *
+     * @param state the block state to check.
+     * @return {@code true} if controller mode is enabled and the controller is active, {@code false} otherwise.
+     */
     default boolean isControllerActive(BlockState state) {
         return hasControllerState() && state.getValue(getPartsProperty()) == size();
     }
 
+    /**
+     * Updates the active state of the controller part at the specified position.
+     * Does nothing if controller mode is disabled, the block does not match, or the state is not the controller.
+     *
+     * @param level  the level containing the block.
+     * @param pos    the position of the controller block.
+     * @param active {@code true} to set the controller to active, {@code false} to set it to inactive.
+     */
     default void setControllerActive(Level level, BlockPos pos, boolean active) {
         if(!hasControllerState()) return;
         BlockState state = level.getBlockState(pos);
@@ -213,6 +245,13 @@ public interface IMultipartBlock {
             level.setBlock(pos, state.setValue(getPartsProperty(), target), Block.UPDATE_ALL);
     }
 
+    /**
+     * Calculates the world position of the controller part (index {@code 0}) from any part of the multipart structure.
+     *
+     * @param pos   the world position of the current block part.
+     * @param state the block state of the current block part.
+     * @return the world position of the controller part.
+     */
     default BlockPos getControllerPos(BlockPos pos, BlockState state) {
         var direction = getDirection(state);
         var statePos = getPositions().get(getPartIndex(state));
