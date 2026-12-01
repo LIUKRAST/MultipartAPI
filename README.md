@@ -53,6 +53,12 @@ assemble.dependsOn shadowJar
 The jar to release is the one without a classifier (`build/libs/<name>-<version>.jar`), not the `-slim` one.
 The relocation is **required**: without it two mods shading different versions break each other.
 
+### Licence
+
+MultipartAPI is under the [MIT licence](LICENCE): you can use it, change it and ship it in your mod,
+as long as the copyright notice and the licence text stay with it. The jar already contains them in
+`META-INF/LICENCE_multipart_api`, and Shadow copies that file into your jar: just don't exclude it.
+
 ### Differences from newer versions
 
 - No mixins: the red box shown when a multipart block has no room is drawn with Forge events,

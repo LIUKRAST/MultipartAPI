@@ -84,6 +84,11 @@ javadoc {
 }
 
 jar {
+    // The MIT licence travels with the classes: a mod that shades the library ships it too
+    from('LICENCE') {
+        into 'META-INF'
+        rename { "LICENCE_${mod_id}" }
+    }
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
