@@ -2,125 +2,115 @@ plugins {
     id 'java-library'
     id 'maven-publish'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.88'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
 }
 
 version = mod_version
 group = mod_group_id
 
-repositories {
-    mavenLocal()
-}
-
 base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+    withSourcesJar()
+    withJavadocJar()
+}
 
-neoForge {
-    version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
+// Example mod used only in the dev runs: it registers the example blocks so the library can be tried in game.
+// It is never published.
+sourceSets {
+    testmod {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
     }
+}
+
+configurations {
+    testmodImplementation.extendsFrom implementation
+    testmodCompileOnly.extendsFrom compileOnly
+}
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    copyIdeResources = true
 
     runs {
-        client {
-            client()
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-            programArgument "--username=dih"
-        }
-        server {
-            server()
-            programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-        gameTestServer {
-            type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-        data {
-            data()
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-        }
         configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-            logLevel = org.slf4j.event.Level.DEBUG
-        }
-    }
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
+            mods {
+                multipart_api_testmod {
+                    source sourceSets.main
+                    source sourceSets.testmod
+                }
+            }
+        }
+
+        client {
+            args '--username', 'dih'
+        }
+
+        server {
+            args '--nogui'
         }
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+repositories {
+    mavenCentral()
+}
 
 dependencies {
-    // qui metti le tue dipendenze
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    compileOnly 'org.jetbrains:annotations:24.1.0'
 }
 
-// Task per creare il jar delle sorgenti
-task sourcesJar(type: Jar) {
-    archiveClassifier.set('sources')
-    from sourceSets.main.allSource
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
-// Task per creare il jar del javadoc
-tasks.register('javadocJar', Jar) {
-    archiveClassifier.set('javadoc')
-    from javadoc
-}
-
-// Configurazione javadoc
 javadoc {
     options.encoding = 'UTF-8'
     options.charSet = 'UTF-8'
     options.author = true
     options.version = true
-    exclude '**/mixin/**'
+    options.addStringOption('Xdoclint:none', '-quiet')
 }
 
-// Task per generare i metadati mod
-var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : mod_description,
-            fabric_version         : fabric_version,
-            fabric_loader_version  : fabric_loader_version
-    ]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : mod_name,
+                'Implementation-Version'  : mod_version,
+                'Implementation-Vendor'   : mod_authors
+        ])
+    }
 }
 
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+// The published jar uses SRG names, like every Forge 1.16.5 jar: users add it with fg.deobf(...)
+jar.finalizedBy('reobfJar')
+tasks.withType(AbstractPublishToMaven).configureEach { dependsOn 'reobfJar' }
 
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            from components.java
+            // Explicit jars instead of components.java: ForgeGradle 6 would put its local
+            // forge:..._mapped_official dependency in the pom, which nobody else can resolve.
+            artifact jar
+            artifact sourcesJar
+            artifact javadocJar
 
             artifactId = "${mod_id}-${minecraft_version}"
             version = "${mod_version}"
-
-            artifact sourcesJar
-            artifact javadocJar
         }
     }
     repositories {

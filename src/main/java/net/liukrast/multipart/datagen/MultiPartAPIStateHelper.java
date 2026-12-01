@@ -2,13 +2,14 @@ package net.liukrast.multipart.datagen;
 
 import net.liukrast.multipart.block.AbstractFacingMultipartBlock;
 import net.liukrast.multipart.block.AbstractMultipartBlock;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
-import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
+import net.minecraft.block.BlockState;
+import net.minecraft.state.properties.BlockStateProperties;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.model.generators.BlockStateProvider;
+import net.minecraftforge.client.model.generators.ConfiguredModel;
+import net.minecraftforge.client.model.generators.ModelFile;
+
+import java.util.Objects;
 
 import java.util.function.BiConsumer;
 /**
@@ -56,10 +57,10 @@ public class MultiPartAPIStateHelper {
      * @param extraData Allows adding extra data based on the state
      * */
     public static void multiPartBlock(BlockStateProvider blockStateProvider, AbstractMultipartBlock block, PathProvider pathProvider, BiConsumer<BlockState, ConfiguredModel.Builder<?>> extraData) {
-        var id = BuiltInRegistries.BLOCK.getKey(block);
+        ResourceLocation id = Objects.requireNonNull(block.getRegistryName(), "The block is not registered");
         blockStateProvider.getVariantBuilder(block)
                 .forAllStates(state -> {
-                    var builder = ConfiguredModel.builder().modelFile(new ModelFile.ExistingModelFile(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), pathProvider.provide(state, id.getPath())), blockStateProvider.models().existingFileHelper));
+                    ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(new ModelFile.ExistingModelFile(new ResourceLocation(id.getNamespace(), pathProvider.provide(state, id.getPath())), blockStateProvider.models().existingFileHelper));
                     extraData.accept(state, builder);
                     return builder.build();
                 });

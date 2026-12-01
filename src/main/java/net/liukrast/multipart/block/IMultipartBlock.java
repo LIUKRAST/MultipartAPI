@@ -1,21 +1,21 @@
 package net.liukrast.multipart.block;
 
 import net.liukrast.multipart.MultipartAPI;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particles.BlockParticleData;
+import net.minecraft.particles.ParticleTypes;
+import net.minecraft.state.IntegerProperty;
+import net.minecraft.state.StateContainer;
+import net.minecraft.util.Direction;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IWorld;
+import net.minecraft.world.IWorldReader;
+import net.minecraft.world.World;
+import net.minecraft.world.server.ServerWorld;
+import net.minecraftforge.common.util.Constants;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -27,6 +27,7 @@ import java.util.function.Consumer;
  * */
 @SuppressWarnings("JavadocReference")
 public interface IMultipartBlock {
+
     /**
      * Abstract method to define the relative positions of the block parts.
      * @param builder the builder used to define positions.
@@ -73,20 +74,20 @@ public interface IMultipartBlock {
     void setPartsProperty(IntegerProperty property);
 
     /**
-     * Boilerplate method to override {@link Block#setPlacedBy(Level, BlockPos, BlockState, LivingEntity, ItemStack)}
+     * Boilerplate method to override {@link Block#setPlacedBy(World, BlockPos, BlockState, LivingEntity, ItemStack)}
      * @param level the level
      * @param pos the block position
      * @param state the block state
      * @param placer the block placer
      * @param stack the item stack used by the placer
      * */
-    default void setPlacedBy(@NotNull Level level, BlockPos pos, @NotNull BlockState state, LivingEntity placer, @NotNull ItemStack stack) {
-        var direction = getDirection(state);
-        var positions = getPositions();
-        var statePos = positions.get(getPartIndex(state));
-        var origin = pos.relative(direction, statePos.getZ()).relative(Direction.UP, -statePos.getY()).relative(direction.getCounterClockWise(), -statePos.getX());
+    default void setPlacedBy(@NotNull World level, BlockPos pos, @NotNull BlockState state, LivingEntity placer, @NotNull ItemStack stack) {
+        Direction direction = getDirection(state);
+        List<BlockPos> positions = getPositions();
+        BlockPos statePos = positions.get(getPartIndex(state));
+        BlockPos origin = pos.relative(direction, statePos.getZ()).relative(Direction.UP, -statePos.getY()).relative(direction.getCounterClockWise(), -statePos.getX());
         for(int i = 0; i < positions.size(); i++) {
-            var pos1 = positions.get(i);
+            BlockPos pos1 = positions.get(i);
             level.setBlock(origin.relative(direction, -pos1.getZ()).relative(Direction.UP, pos1.getY()).relative(direction.getCounterClockWise(), pos1.getX()), state.setValue(getPartsProperty(), i), 3);
         }
     }
@@ -121,9 +122,9 @@ public interface IMultipartBlock {
      */
     @SuppressWarnings("unused")
     default void forEachElement(BlockPos pos, BlockState state, Consumer<BlockPos> consumer) {
-        var direction = getDirection(state);
-        var statePos = getPositions().get(getPartIndex(state));
-        var origin = getOrigin(pos, statePos, direction);
+        Direction direction = getDirection(state);
+        BlockPos statePos = getPositions().get(getPartIndex(state));
+        BlockPos origin = getOrigin(pos, statePos, direction);
         for(BlockPos temp : getPositions()) {
             consumer.accept(getRelative(origin, temp, direction));
         }
@@ -133,8 +134,8 @@ public interface IMultipartBlock {
      * Boilerplate method to create the blockstate definition.
      * @param builder the block state builder
      * */
-    default void createBlockStateDefinition$multipart(StateDefinition.Builder<Block, BlockState> builder) {
-        var builder1 = new AbstractMultipartBlock.Builder();
+    default void createBlockStateDefinition$multipart(StateContainer.Builder<Block, BlockState> builder) {
+        AbstractMultipartBlock.Builder builder1 = new AbstractMultipartBlock.Builder();
         defineParts(builder1);
         setPositions(builder1.build());
         int maxIndex = hasControllerState() ? size() : size() - 1;
@@ -143,20 +144,20 @@ public interface IMultipartBlock {
     }
 
     /**
-     * Boilerplate method to override {@link net.minecraft.world.level.block.state.BlockBehaviour#canSurvive(BlockState, LevelReader, BlockPos)}
+     * Boilerplate method to override {@link net.minecraft.block.AbstractBlock#canSurvive(BlockState, IWorldReader, BlockPos)}
      * @param state the blockstate
      * @param level the level
      * @param pos the block pos
      * @return whether the block can survive or not at that position. Will check for all other blocks of the multipart
      * */
-    default boolean canSurvive(@NotNull BlockState state, @NotNull LevelReader level, @NotNull BlockPos pos) {
-        var direction = getDirection(state);
-        var statePos = getPositions().get(getPartIndex(state));
-        var origin = getOrigin(pos, statePos, direction);
+    default boolean canSurvive(@NotNull BlockState state, @NotNull IWorldReader level, @NotNull BlockPos pos) {
+        Direction direction = getDirection(state);
+        BlockPos statePos = getPositions().get(getPartIndex(state));
+        BlockPos origin = getOrigin(pos, statePos, direction);
         boolean bl = true;
         for (BlockPos temp : getPositions()) {
-            var pos1 = getRelative(origin, temp, direction);
-            if (!level.isOutsideBuildHeight(pos1) && level.getBlockState(pos1).canBeReplaced()) continue;
+            BlockPos pos1 = getRelative(origin, temp, direction);
+            if (!World.isOutsideBuildHeight(pos1) && level.getBlockState(pos1).getMaterial().isReplaceable()) continue;
             if (level.isClientSide()) MultipartAPI.notify(pos1);
             bl = false;
         }
@@ -164,23 +165,22 @@ public interface IMultipartBlock {
     }
 
     /**
-     * Boilerplate method to override {@link Block#destroy(LevelAccessor, BlockPos, BlockState)}
+     * Boilerplate method to override {@link Block#destroy(IWorld, BlockPos, BlockState)}
      * @param level the level
      * @param pos the block position
      * @param state the block state
      * */
-    default void destroy(@NotNull LevelAccessor level, @NotNull BlockPos pos, @NotNull BlockState state) {
-        var direction = getDirection(state);
-        var statePos = getPositions().get(getPartIndex(state));
-        var origin = getOrigin(pos, statePos, direction);
+    default void destroy(@NotNull IWorld level, @NotNull BlockPos pos, @NotNull BlockState state) {
+        Direction direction = getDirection(state);
+        BlockPos statePos = getPositions().get(getPartIndex(state));
+        BlockPos origin = getOrigin(pos, statePos, direction);
         for (BlockPos temp : getPositions()) {
-            var pos1 = getRelative(origin, temp, direction);
-            var state1 = level.getBlockState(pos1);
+            BlockPos pos1 = getRelative(origin, temp, direction);
+            BlockState state1 = level.getBlockState(pos1);
             if (!state1.is(state.getBlock())) continue;
-            level.setBlock(pos1, level.getFluidState(pos1).createLegacyBlock(), Block.UPDATE_ALL);
-            if (!(level instanceof ServerLevel serverLevel)) continue;
-            serverLevel.gameEvent(GameEvent.BLOCK_DESTROY, pos1, GameEvent.Context.of(state1));
-            serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state1), pos1.getX() + 0.5, pos1.getY() + 0.5, pos1.getZ() + 0.5, 32, 0.25, 0.25, 0.25, 0);
+            level.setBlock(pos1, level.getFluidState(pos1).createLegacyBlock(), Constants.BlockFlags.DEFAULT);
+            if (!(level instanceof ServerWorld)) continue;
+            ((ServerWorld) level).sendParticles(new BlockParticleData(ParticleTypes.BLOCK, state1), pos1.getX() + 0.5, pos1.getY() + 0.5, pos1.getZ() + 0.5, 32, 0.25, 0.25, 0.25, 0);
         }
     }
 
@@ -242,14 +242,14 @@ public interface IMultipartBlock {
      * @param pos    the position of the controller block.
      * @param active {@code true} to set the controller to active, {@code false} to set it to inactive.
      */
-    default void setControllerActive(Level level, BlockPos pos, boolean active) {
+    default void setControllerActive(World level, BlockPos pos, boolean active) {
         if(!hasControllerState()) return;
         BlockState state = level.getBlockState(pos);
         if(!state.is((Block)this) || !isController(state)) return;
 
         int target = active ? size() : 0;
         if(state.getValue(getPartsProperty()) != target)
-            level.setBlock(pos, state.setValue(getPartsProperty(), target), Block.UPDATE_ALL);
+            level.setBlock(pos, state.setValue(getPartsProperty(), target), Constants.BlockFlags.DEFAULT);
     }
 
     /**
@@ -260,9 +260,9 @@ public interface IMultipartBlock {
      * @return the world position of the controller part.
      */
     default BlockPos getControllerPos(BlockPos pos, BlockState state) {
-        var direction = getDirection(state);
-        var statePos = getPositions().get(getPartIndex(state));
-        var origin = getOrigin(pos, statePos, direction);
-        return getRelative(origin, getPositions().getFirst(), direction);
+        Direction direction = getDirection(state);
+        BlockPos statePos = getPositions().get(getPartIndex(state));
+        BlockPos origin = getOrigin(pos, statePos, direction);
+        return getRelative(origin, getPositions().get(0), direction);
     }
 }

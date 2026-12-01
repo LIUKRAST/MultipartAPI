@@ -1,16 +1,16 @@
 package net.liukrast.multipart.block;
 
 import com.google.common.collect.ImmutableList;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.state.IntegerProperty;
+import net.minecraft.state.StateContainer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IWorld;
+import net.minecraft.world.IWorldReader;
+import net.minecraft.world.World;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -58,22 +58,22 @@ public abstract class AbstractMultipartBlock extends Block implements IMultipart
     }
 
     @Override
-    public void setPlacedBy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state, LivingEntity placer, @NotNull ItemStack stack) {
+    public void setPlacedBy(@NotNull World level, @NotNull BlockPos pos, @NotNull BlockState state, LivingEntity placer, @NotNull ItemStack stack) {
         IMultipartBlock.super.setPlacedBy(level, pos, state, placer, stack);
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.@NotNull Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateContainer.@NotNull Builder<Block, BlockState> builder) {
         IMultipartBlock.super.createBlockStateDefinition$multipart(builder);
     }
 
     @Override
-    public boolean canSurvive(@NotNull BlockState state, @NotNull LevelReader level, @NotNull BlockPos pos) {
+    public boolean canSurvive(@NotNull BlockState state, @NotNull IWorldReader level, @NotNull BlockPos pos) {
         return IMultipartBlock.super.canSurvive(state, level, pos);
     }
 
     @Override
-    public void destroy(@NotNull LevelAccessor level, @NotNull BlockPos pos, @NotNull BlockState state) {
+    public void destroy(@NotNull IWorld level, @NotNull BlockPos pos, @NotNull BlockState state) {
         IMultipartBlock.super.destroy(level, pos, state);
     }
 
@@ -96,12 +96,12 @@ public abstract class AbstractMultipartBlock extends Block implements IMultipart
          * @param y relative Y coordinate.
          * @param z relative Z coordinate.
          * @return the builder instance for chaining.
-         * @throws IllegalCallerException if the position is already defined.
+         * @throws IllegalArgumentException if the position is already defined.
          */
         @SuppressWarnings("UnusedReturnValue")
         public Builder define(int x, int y, int z) {
-            var pos = new BlockPos(x,y,z);
-            if(positions.contains(pos)) throw new IllegalCallerException(String.format("Position [%s, %s, %s] is already defined", x, y, z));
+            BlockPos pos = new BlockPos(x, y, z);
+            if(positions.contains(pos)) throw new IllegalArgumentException(String.format("Position [%s, %s, %s] is already defined", x, y, z));
             positions.add(pos);
             return this;
         }

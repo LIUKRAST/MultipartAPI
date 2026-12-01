@@ -2,32 +2,63 @@
 
 A simple and extensible API for creating multipart blocks in Minecraft mods.
 
-Supports both **NeoForge** and **Fabric** platforms using a unified API.
+This is the **Forge 1.16.5** version. Newer Minecraft versions (NeoForge and Fabric) are on the `master` branch.
 
 ---
 
 ## 📦 Installation
 
+Forge 1.16.5 has no Jar-in-Jar, and this library is not published on CurseForge or Modrinth,
+so players never install it on its own: your mod **shades** it (copies its classes inside your jar)
+and **relocates** it to a package of yours, so two mods using different versions never clash.
+
+The library is not a mod: it has no mod id and no `mods.toml`, only classes.
+
 ### Step 1: Add the repository
 
-In your `build.gradle`, add this to your `repositories` block:
-
-```kotlin
-maven { url = "https://maven.liukrast.net/" }
-````
-
-### Step 2: Add the dependency
-
-In your `dependencies`, include the library like this:
-
-```kotlin
-implementation("net.liukrast:multipart_api-${minecraft_version}:${multipart_version}")
-
-//Optional, it is recommended to register the api for JarInJar
-jarJar("net.liukrast:multipart_api-${minecraft_version}:[${multipart_version},)")
+```groovy
+repositories {
+    maven { url = "https://maven.liukrast.net/" }
+}
 ```
 
-Supports **NeoForge** and **Fabric** automatically based on your environment.
+### Step 2: Shade the library
+
+With ForgeGradle and the [Shadow](https://gradleup.com/shadow/) plugin (`id 'com.gradleup.shadow' version '8.3.9'`):
+
+```groovy
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+
+dependencies {
+    shade fg.deobf("net.liukrast:multipart_api-1.16.5:${multipart_version}")
+}
+
+jar { archiveClassifier = 'slim' }
+
+shadowJar {
+    archiveClassifier = ''
+    configurations = [project.configurations.shade]
+    // Use a package of your own mod here
+    relocate 'net.liukrast.multipart', "${mod_group_id}.shadow.multipart"
+}
+
+reobf { shadowJar {} }
+shadowJar.finalizedBy('reobfShadowJar')
+assemble.dependsOn shadowJar
+```
+
+The jar to release is the one without a classifier (`build/libs/<name>-<version>.jar`), not the `-slim` one.
+The relocation is **required**: without it two mods shading different versions break each other.
+
+### Differences from newer versions
+
+- No mixins: the red box shown when a multipart block has no room is drawn with Forge events,
+  registered the first time it is needed. Each shaded copy draws only its own boxes.
+- `MultipartAPI.render` and `MultipartAPI.tick` (internal) do not exist: only `MultipartAPI.notify(BlockPos)`.
+- Class names follow the 1.16.5 mappings (`IWorldReader`, `StateContainer`, `BlockItemUseContext`...).
 
 ---
 
@@ -107,8 +138,8 @@ Let's say your multipart has a complex model: you can define a shape for each pa
 
 ```java
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        int part = getPartsProperty();
+    public VoxelShape getShape(BlockState state, IBlockReader level, BlockPos pos, ISelectionContext context) {
+        int part = state.getValue(getPartsProperty());
         if(part == 0) {
             return YOUR_SHAPE_FOR_PART_0;
         }
