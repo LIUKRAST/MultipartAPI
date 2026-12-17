@@ -10,6 +10,7 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+    maven { url = "https://maven.createmod.net" } // Create
 }
 
 base {
@@ -61,7 +62,8 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
-    // qui metti le tue dipendenze
+    // Optional compat: only used when Create is installed
+    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
 }
 
 // Task per creare il jar delle sorgenti
@@ -100,7 +102,8 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_authors            : mod_authors,
             mod_description        : mod_description,
             fabric_version         : fabric_version,
-            fabric_loader_version  : fabric_loader_version
+            fabric_loader_version  : fabric_loader_version,
+            create_version_range   : create_version_range
     ]
     inputs.properties replaceProperties
     expand replaceProperties

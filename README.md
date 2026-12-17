@@ -118,6 +118,11 @@ Let's say your multipart has a complex model: you can define a shape for each pa
 
 Of course, you can play around with switches and other states!
 
+#### Create contraptions
+When [Create](https://modrinth.com/mod/create) is installed, contraptions take whole multipart blocks: each part is
+attached to the other parts of the same block, so a contraption that takes one part takes all of them. Nothing to do
+in your mod.
+
 #### Complex case: the IMultiPartBlock Interface
 Starting from 1.0.4, a new interface has been added which will be useful in more restricted cases.
 
